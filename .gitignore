@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js
+.next/
+out/
+build/
+
+# Environment
+.env
+.env*.local
+!.env.example
+
+# Testing
+coverage/
+playwright-report/
+test-results/
+docs/screenshots/
+
+# IDE & TS incremental cache
+.vscode/
+*.tsbuildinfo
+
+# Local uploads & logs
+public/uploads/*
+!public/uploads/.gitkeep
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
