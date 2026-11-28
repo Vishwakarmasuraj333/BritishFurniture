@@ -22,75 +22,17 @@ import {
   DEFAULT_STORE_CONFIG,
   getStoreConfig,
 } from "@/server/services/settings.service";
+import {
+  FALLBACK_COUPONS,
+  FALLBACK_HERO_BANNERS,
+  FALLBACK_PROMO_BANNER,
+  getFallbackNavCategories,
+  queryFallbackProducts,
+} from "@/lib/catalog-fallback";
 import { ProductCard } from "@/components/storefront/ProductCard";
-import { HeroSlider, type HeroSlide } from "@/components/storefront/HeroSlider";
+import { HeroSlider } from "@/components/storefront/HeroSlider";
 import { DepartmentShowcase } from "@/components/storefront/DepartmentShowcase";
 import { ProductImage } from "@/components/ui/ProductImage";
-
-const DEFAULT_HERO_SLIDES: HeroSlide[] = [
-  {
-    id: "fallback-hero-1",
-    badgeText: "Special Offer",
-    title: "Furniture For Sale — Up to 50% Off Selected Ranges",
-    subtitle:
-      "Commercial seating, executive chairs, soft seating, and tailored contract tables ready for rapid UK dispatch.",
-    ctaText: "Explore Offers",
-    ctaHref: "/products",
-    imageUrl: "/images/banners/hero-slide-1-hd.jpg",
-  },
-  {
-    id: "fallback-hero-2",
-    badgeText: "Mega Sale",
-    title: "Up to 50% Off Soft Seating & Sofa Collections",
-    subtitle:
-      "Acoustic reception sofas, modular waiting-room seating, and upholstered suites built for UK workplaces.",
-    ctaText: "Shop Now",
-    ctaHref: "/categories/soft-seating",
-    imageUrl: "/images/banners/hero-slide-2-hd.jpg",
-  },
-  {
-    id: "fallback-hero-3",
-    badgeText: "Featured Seating",
-    title: "Furniture You Will Love — Ergonomic & Studio Seating",
-    subtitle:
-      "Accent chairs, cantilevered visitor frames, and posture-certified task seating.",
-    ctaText: "Buy Now",
-    ctaHref: "/categories/seating",
-    imageUrl: "/images/banners/hero-slide-3-hd.jpg",
-  },
-];
-
-const DEFAULT_CATEGORY_TILES = [
-  {
-    id: "fallback-cat-furniture",
-    name: "Furniture",
-    slug: "furniture",
-    imageUrl: "/images/catalog/furniture-cat.jpg",
-  },
-  {
-    id: "fallback-cat-soft-seating",
-    name: "Soft Seating",
-    slug: "soft-seating",
-    imageUrl: "/images/catalog/soft-seating-cat.jpg",
-  },
-  {
-    id: "fallback-cat-seating",
-    name: "Seating",
-    slug: "seating",
-    imageUrl: "/images/catalog/seating-cat.jpg",
-  },
-];
-
-const DEFAULT_PROMO_BANNER = {
-  id: "fallback-promo-1",
-  badgeText: "Coordinated Fit-Outs",
-  title: "Save on Complete Workstation Bundles",
-  subtitle:
-    "Matched cantilever desks, lockable steel pedestals, and breathable ergonomic task chairs ready for rapid dispatch.",
-  ctaText: "Shop Bundles",
-  ctaHref: "/categories/bundle",
-  imageUrl: "/images/catalog/bundle-cat.jpg",
-};
 
 export const dynamic = "force-dynamic";
 
@@ -153,37 +95,44 @@ export default async function HomePage() {
     } catch (retryErr) {
       console.error("[HomePage] Falling back after database load error:", retryErr ?? firstErr);
       results = [
+        getFallbackNavCategories(),
+        queryFallbackProducts({ pageSize: 48 }),
         [],
-        { items: [], total: 0, page: 1, pageSize: 48, totalPages: 0 },
         [],
-        [],
-        [],
+        FALLBACK_COUPONS,
         [],
         DEFAULT_STORE_CONFIG,
       ];
     }
   }
   const [
-    categories,
-    catalogueRes,
+    rawCategories,
+    rawCatalogueRes,
     heroBanners,
     promoBanners,
-    activeCoupons,
+    rawActiveCoupons,
     approvedReviews,
     config,
   ] = results;
 
+  const categories =
+    rawCategories.length > 0 ? rawCategories : getFallbackNavCategories();
+  const catalogueRes =
+    rawCatalogueRes.items.length > 0
+      ? rawCatalogueRes
+      : queryFallbackProducts({ pageSize: 48 });
+  const activeCoupons =
+    rawActiveCoupons.length > 0 ? rawActiveCoupons : FALLBACK_COUPONS;
+
   const displayHeroSlides =
-    heroBanners.length > 0 ? heroBanners : DEFAULT_HERO_SLIDES;
-  const promo = promoBanners[0] ?? DEFAULT_PROMO_BANNER;
+    heroBanners.length > 0 ? heroBanners : FALLBACK_HERO_BANNERS;
+  const promo = promoBanners[0] ?? FALLBACK_PROMO_BANNER;
   const furnitureCat = categories.find((c) => c.slug === "furniture");
   const softSeatingCat = categories.find((c) => c.slug === "soft-seating");
   const seatingCat = categories.find((c) => c.slug === "seating");
-  const dbCategoryTiles = [furnitureCat, softSeatingCat, seatingCat].filter(
+  const promoCategoryTiles = [furnitureCat, softSeatingCat, seatingCat].filter(
     (c): c is NonNullable<typeof c> => Boolean(c)
   );
-  const promoCategoryTiles =
-    dbCategoryTiles.length > 0 ? dbCategoryTiles : DEFAULT_CATEGORY_TILES;
 
   const allPublished = catalogueRes.items;
   const bestsellersRes = {

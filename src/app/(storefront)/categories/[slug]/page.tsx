@@ -7,9 +7,32 @@ import {
   getNavigationCategories,
   queryProducts,
 } from "@/server/services/catalogue.service";
+import { getFallbackCategoryBySlug } from "@/lib/catalog-fallback";
 import { CatalogueBrowser } from "@/components/storefront/CatalogueBrowser";
 
 export const dynamic = "force-dynamic";
+
+async function loadCategory(slug: string) {
+  try {
+    const cat = await db.category.findUnique({
+      where: { slug },
+      include: {
+        parent: { select: { id: true, name: true, slug: true } },
+        children: {
+          where: { isArchived: false },
+          orderBy: { sortOrder: "asc" },
+          select: { id: true, name: true, slug: true },
+        },
+      },
+    });
+    if (cat) return cat;
+    const totalCats = await db.category.count();
+    if (totalCats === 0) return getFallbackCategoryBySlug(slug);
+    return null;
+  } catch {
+    return getFallbackCategoryBySlug(slug);
+  }
+}
 
 export async function generateMetadata({
   params,
@@ -17,7 +40,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const cat = await db.category.findUnique({ where: { slug } });
+  const cat = await loadCategory(slug);
   if (!cat || cat.isArchived) return { title: "Category Not Found" };
   return {
     title: cat.seoTitle ?? cat.name,
@@ -44,17 +67,7 @@ export default async function CategoryPage({
     return v && Number.isFinite(Number(v)) ? Number(v) : undefined;
   };
 
-  const category = await db.category.findUnique({
-    where: { slug },
-    include: {
-      parent: { select: { id: true, name: true, slug: true } },
-      children: {
-        where: { isArchived: false },
-        orderBy: { sortOrder: "asc" },
-        select: { id: true, name: true, slug: true },
-      },
-    },
-  });
+  const category = await loadCategory(slug);
 
   if (!category || category.isArchived) {
     notFound();

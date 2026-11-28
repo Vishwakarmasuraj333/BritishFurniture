@@ -4,9 +4,24 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { db } from "@/lib/db";
+import { getFallbackCmsPageBySlug } from "@/lib/catalog-fallback";
 import { CookieSettingsButton } from "@/components/privacy/CookieSettingsButton";
 
 export const dynamic = "force-dynamic";
+
+async function loadCmsPage(slug: string) {
+  try {
+    const page = await db.cmsPage.findUnique({ where: { slug } });
+    if (page) {
+      return page.status === "PUBLISHED" ? page : null;
+    }
+    const count = await db.cmsPage.count();
+    if (count === 0) return getFallbackCmsPageBySlug(slug);
+    return null;
+  } catch {
+    return getFallbackCmsPageBySlug(slug);
+  }
+}
 
 function renderInlineBold(text: string): React.ReactNode[] {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
@@ -69,8 +84,8 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   if (slug.includes(".")) return { title: "Page Not Found" };
-  const page = await db.cmsPage.findUnique({ where: { slug } });
-  if (!page || page.status !== "PUBLISHED") return { title: "Page Not Found" };
+  const page = await loadCmsPage(slug);
+  if (!page) return { title: "Page Not Found" };
   return {
     title: page.seoTitle ?? page.title,
     description: page.seoDescription ?? page.excerpt ?? undefined,
@@ -87,9 +102,9 @@ export default async function CmsContentPage({
   if (slug.includes(".")) {
     notFound();
   }
-  const page = await db.cmsPage.findUnique({ where: { slug } });
+  const page = await loadCmsPage(slug);
 
-  if (!page || page.status !== "PUBLISHED") {
+  if (!page) {
     notFound();
   }
 
