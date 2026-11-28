@@ -11,6 +11,20 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+const SLIDE_INTERVAL_MS = 4600;
+
+const ENTER_ANIMATION_CLASSES = [
+  "bf-hero-enter-zoom",
+  "bf-hero-enter-pan",
+  "bf-hero-enter-iris",
+  "bf-hero-enter-sweep",
+] as const;
+
+const KEN_BURNS_CLASSES = [
+  "bf-hero-kb-0",
+  "bf-hero-kb-1",
+  "bf-hero-kb-2",
+] as const;
 
 function subscribeReducedMotion(callback: () => void) {
   if (typeof window === "undefined") return () => {};
@@ -36,8 +50,12 @@ export interface HeroSlide {
 
 export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
   const validSlides = slides.filter((s) => Boolean(s.imageUrl));
-  const [activeIdx, setActiveIdx] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [slideState, setSlideState] = useState<{
+    activeIdx: number;
+    prevIdx: number | null;
+    cycle: number;
+  }>({ activeIdx: 0, prevIdx: null, cycle: 0 });
+  const [controlsPaused, setControlsPaused] = useState(false);
   const reducedMotion = useSyncExternalStore(
     subscribeReducedMotion,
     getReducedMotionSnapshot,
@@ -47,25 +65,51 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
 
   const count = validSlides.length;
 
+  const goToIndex = useCallback(
+    (nextIndex: number) => {
+      if (count <= 1) return;
+      setSlideState((prev) => {
+        const normalized = ((nextIndex % count) + count) % count;
+        if (normalized === prev.activeIdx) return prev;
+        return {
+          activeIdx: normalized,
+          prevIdx: prev.activeIdx,
+          cycle: prev.cycle + 1,
+        };
+      });
+    },
+    [count]
+  );
+
   const goNext = useCallback(() => {
     if (count <= 1) return;
-    setActiveIdx((prev) => (prev + 1) % count);
+    setSlideState((prev) => ({
+      activeIdx: (prev.activeIdx + 1) % count,
+      prevIdx: prev.activeIdx,
+      cycle: prev.cycle + 1,
+    }));
   }, [count]);
 
   const goPrev = useCallback(() => {
     if (count <= 1) return;
-    setActiveIdx((prev) => (prev - 1 + count) % count);
+    setSlideState((prev) => ({
+      activeIdx: (prev.activeIdx - 1 + count) % count,
+      prevIdx: prev.activeIdx,
+      cycle: prev.cycle + 1,
+    }));
   }, [count]);
 
   useEffect(() => {
-    if (count <= 1 || paused || reducedMotion) return;
-    const timer = setInterval(goNext, 5000);
+    if (count <= 1 || controlsPaused || reducedMotion) return;
+    const timer = setInterval(goNext, SLIDE_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [count, paused, reducedMotion, goNext]);
+  }, [count, controlsPaused, reducedMotion, goNext, slideState.cycle]);
 
   if (count === 0) return null;
 
-  const safeIdx = activeIdx % count;
+  const safeIdx = slideState.activeIdx % count;
+  const safePrevIdx =
+    slideState.prevIdx !== null ? slideState.prevIdx % count : null;
 
   function handleTouchStart(e: React.TouchEvent) {
     touchStartX.current = e.touches[0]?.clientX ?? null;
@@ -86,10 +130,8 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
     <section
       aria-roledescription="carousel"
       aria-label="Featured British Furniture promotions"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
+      onFocus={() => setControlsPaused(true)}
+      onBlur={() => setControlsPaused(false)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       className="relative w-full bg-white border-b border-border overflow-hidden select-none"
@@ -97,26 +139,40 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
       <div className="relative w-full h-[250px] sm:h-[360px] md:h-[430px] lg:h-[490px] xl:h-[530px] overflow-hidden">
         {validSlides.map((slide, idx) => {
           const isActive = idx === safeIdx;
+          const isExiting = !isActive && idx === safePrevIdx;
+          const enterClass = reducedMotion
+            ? ""
+            : ENTER_ANIMATION_CLASSES[
+                slideState.cycle % ENTER_ANIMATION_CLASSES.length
+              ];
+          const kenBurnsClass = reducedMotion
+            ? ""
+            : KEN_BURNS_CLASSES[idx % KEN_BURNS_CLASSES.length];
+
+          const layerStateClass = isActive
+            ? `z-20 opacity-100 pointer-events-auto ${
+                slideState.cycle > 0 && !reducedMotion ? enterClass : ""
+              }`
+            : isExiting
+              ? `z-10 pointer-events-none ${
+                  reducedMotion ? "opacity-0" : "bf-hero-exit-soft"
+                }`
+              : "z-0 opacity-0 pointer-events-none";
+
           return (
             <div
               key={slide.id}
               aria-hidden={!isActive}
-              className={`absolute inset-0 w-full h-full ${
-                reducedMotion
-                  ? ""
-                  : "transition-[opacity,transform] duration-[1150ms] ease-in-out"
-              } ${
-                isActive
-                  ? "opacity-100 scale-100 z-10 pointer-events-auto"
-                  : "opacity-0 scale-[1.03] z-0 pointer-events-none"
-              }`}
+              className={`absolute inset-0 w-full h-full will-change-[opacity,transform,filter] ${layerStateClass}`}
             >
               <img
                 src={slide.imageUrl!}
                 alt={slide.title}
                 decoding="async"
-                loading={idx === 0 ? "eager" : "lazy"}
-                className="w-full h-full object-cover object-right md:object-center block"
+                loading="eager"
+                className={`w-full h-full object-cover object-right md:object-center block will-change-transform ${
+                  isActive ? kenBurnsClass : ""
+                }`}
               />
 
               {/* Subtle left readable atmospheric veil */}
@@ -127,7 +183,14 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
 
               {/* Crisp HTML Typography & CTA */}
               <div className="absolute inset-0 max-w-7xl mx-auto px-5 sm:px-8 flex items-center">
-                <div className="max-w-lg space-y-2.5 sm:space-y-4">
+                <div
+                  key={isActive ? `copy-${slide.id}-${slideState.cycle}` : slide.id}
+                  className={`max-w-lg space-y-2.5 sm:space-y-4 ${
+                    isActive && slideState.cycle > 0 && !reducedMotion
+                      ? "bf-hero-copy-in"
+                      : ""
+                  }`}
+                >
                   {slide.badgeText && (
                     <p className="inline-block rounded-full bg-burgundy-soft border border-burgundy/20 px-3 py-1 text-[10px] sm:text-xs font-semibold uppercase tracking-[0.2em] text-burgundy">
                       {slide.badgeText}
@@ -160,28 +223,44 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
           );
         })}
 
-        {/* Pagination Dots */}
+        {/* Pagination Dots with Live Auto-Advance Progress Indicator */}
         {count > 1 && (
           <div
-            className="absolute bottom-3.5 sm:bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-charcoal/50 backdrop-blur-xs rounded-full px-3.5 py-1.5 z-20"
+            onMouseEnter={() => setControlsPaused(true)}
+            onMouseLeave={() => setControlsPaused(false)}
+            className="absolute bottom-3.5 sm:bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-charcoal/55 backdrop-blur-xs rounded-full px-3.5 py-1.5 z-30 shadow-sm"
             role="tablist"
             aria-label="Slide pagination"
           >
-            {validSlides.map((slide, idx) => (
-              <button
-                key={slide.id}
-                type="button"
-                role="tab"
-                aria-selected={idx === safeIdx}
-                aria-label={`Show slide ${idx + 1}: ${slide.title}`}
-                onClick={() => setActiveIdx(idx)}
-                className={`h-2 rounded-full transition-all duration-300 ${
-                  idx === safeIdx
-                    ? "w-7 bg-burgundy ring-1 ring-white/90"
-                    : "w-2 bg-white/80 hover:bg-white"
-                }`}
-              />
-            ))}
+            {validSlides.map((slide, idx) => {
+              const isCurrent = idx === safeIdx;
+              return (
+                <button
+                  key={slide.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isCurrent}
+                  aria-label={`Show slide ${idx + 1}: ${slide.title}`}
+                  onClick={() => goToIndex(idx)}
+                  className={`relative h-2 rounded-full overflow-hidden transition-all duration-300 ${
+                    isCurrent
+                      ? "w-8 bg-white/35 ring-1 ring-white/90"
+                      : "w-2 bg-white/75 hover:bg-white"
+                  }`}
+                >
+                  {isCurrent && (
+                    <span
+                      key={`progress-${safeIdx}-${slideState.cycle}`}
+                      className={`absolute inset-0 rounded-full bg-burgundy ${
+                        !controlsPaused && !reducedMotion
+                          ? "bf-hero-progress-bar"
+                          : ""
+                      }`}
+                    />
+                  )}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>

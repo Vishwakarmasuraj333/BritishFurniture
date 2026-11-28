@@ -84,6 +84,128 @@
   }
 }
 
+/* Hero Slider: distinct editorial fade + motion transitions per slide */
+@keyframes bf-hero-fade-zoom {
+  0% {
+    opacity: 0;
+    transform: scale(1.07);
+    filter: blur(4px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes bf-hero-fade-pan-left {
+  0% {
+    opacity: 0;
+    transform: translateX(3.5%) scale(1.05);
+    filter: blur(3px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes bf-hero-fade-iris-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(2%) scale(1.08);
+    filter: blur(6px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes bf-hero-fade-sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-3.5%) scale(1.05);
+    filter: blur(3px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes bf-hero-fade-exit {
+  0%,
+  70% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+
+@keyframes bf-hero-kb-zoom-in {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+
+  100% {
+    transform: scale(1.055) translate3d(-0.6%, -0.3%, 0);
+  }
+}
+
+@keyframes bf-hero-kb-pan-right {
+  0% {
+    transform: scale(1.06) translate3d(-1.4%, 0, 0);
+  }
+
+  100% {
+    transform: scale(1.02) translate3d(1%, -0.4%, 0);
+  }
+}
+
+@keyframes bf-hero-kb-drift-up {
+  0% {
+    transform: scale(1.05) translate3d(0.6%, 0.9%, 0);
+  }
+
+  100% {
+    transform: scale(1.01) translate3d(-0.4%, -0.6%, 0);
+  }
+}
+
+@keyframes bf-hero-copy-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bf-hero-progress {
+  0% {
+    transform: scaleX(0);
+  }
+
+  100% {
+    transform: scaleX(1);
+  }
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -153,6 +275,47 @@
 .group:hover .bf-shine-surface::after {
   opacity: 1;
   animation: bf-shine-sweep 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.bf-hero-enter-zoom {
+  animation: bf-hero-fade-zoom 1.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bf-hero-enter-pan {
+  animation: bf-hero-fade-pan-left 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bf-hero-enter-iris {
+  animation: bf-hero-fade-iris-rise 1.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.bf-hero-enter-sweep {
+  animation: bf-hero-fade-sweep 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bf-hero-exit-soft {
+  animation: bf-hero-fade-exit 1.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bf-hero-kb-0 {
+  animation: bf-hero-kb-zoom-in 5.2s ease-out both;
+}
+
+.bf-hero-kb-1 {
+  animation: bf-hero-kb-pan-right 5.2s ease-out both;
+}
+
+.bf-hero-kb-2 {
+  animation: bf-hero-kb-drift-up 5.2s ease-out both;
+}
+
+.bf-hero-copy-in {
+  animation: bf-hero-copy-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+
+.bf-hero-progress-bar {
+  transform-origin: left center;
+  animation: bf-hero-progress 4.6s linear both;
 }
 
 @media (prefers-reduced-motion: reduce) {
