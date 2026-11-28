@@ -1,7 +1,11 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { apiError, apiOk } from "@/lib/api-response";
+import {
+  apiError,
+  apiOk,
+  isDatabaseUnavailableError,
+} from "@/lib/api-response";
 import {
   GUEST_WISHLIST_COOKIE,
   getCurrentUser,
@@ -9,6 +13,11 @@ import {
   getOrCreateGuestToken,
   verifySameOriginRequest,
 } from "@/lib/auth";
+import {
+  getCookieWishlistItems,
+  toggleCookieWishlistItem,
+} from "@/lib/cookie-store-fallback";
+import { resolveDatabaseUrls } from "@/lib/env";
 import { getAvailableStock } from "@/server/services/catalogue.service";
 
 const wishlistToggleSchema = z.object({
@@ -40,6 +49,11 @@ async function getWishlist(userId?: string | null, guestToken?: string | null) {
 
 export async function GET() {
   try {
+    if (!resolveDatabaseUrls().databaseUrl) {
+      const items = await getCookieWishlistItems();
+      return apiOk({ items, count: items.length });
+    }
+
     const user = await getCurrentUser();
     const guestToken = user
       ? null
@@ -59,18 +73,28 @@ export async function GET() {
 
     return apiOk({ items, count: items.length });
   } catch (err) {
+    if (isDatabaseUnavailableError(err)) {
+      const items = await getCookieWishlistItems();
+      return apiOk({ items, count: items.length });
+    }
     return apiError(err);
   }
 }
 
 export async function POST(req: NextRequest) {
+  let parsed: { productId: string; variantId?: string | null } | null = null;
   try {
     await verifySameOriginRequest();
+    parsed = wishlistToggleSchema.parse(await req.json());
+
+    if (!resolveDatabaseUrls().databaseUrl || parsed.productId.startsWith("fallback-")) {
+      return apiOk(await toggleCookieWishlistItem(parsed));
+    }
+
     const user = await getCurrentUser();
     const guestToken = user
       ? null
       : await getOrCreateGuestToken(GUEST_WISHLIST_COOKIE);
-    const parsed = wishlistToggleSchema.parse(await req.json());
 
     let wishlist = await getWishlist(user?.id, guestToken);
     if (!wishlist) {
@@ -110,6 +134,9 @@ export async function POST(req: NextRequest) {
       productIds: (updated?.items ?? []).map((i) => i.productId),
     });
   } catch (err) {
+    if (parsed && isDatabaseUnavailableError(err)) {
+      return apiOk(await toggleCookieWishlistItem(parsed));
+    }
     return apiError(err);
   }
 }

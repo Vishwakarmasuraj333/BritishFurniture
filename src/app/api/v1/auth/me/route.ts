@@ -1,7 +1,11 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { apiError, apiOk } from "@/lib/api-response";
+import {
+  apiError,
+  apiOk,
+  isDatabaseUnavailableError,
+} from "@/lib/api-response";
 import {
   getCurrentUser,
   requireAuthenticatedUser,
@@ -27,6 +31,9 @@ export async function GET() {
       },
     });
   } catch (err) {
+    if (isDatabaseUnavailableError(err)) {
+      return apiOk({ user: null });
+    }
     return apiError(err);
   }
 }

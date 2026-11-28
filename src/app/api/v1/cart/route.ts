@@ -1,6 +1,11 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { apiError, apiOk, AppError } from "@/lib/api-response";
+import {
+  apiError,
+  apiOk,
+  AppError,
+  isDatabaseUnavailableError,
+} from "@/lib/api-response";
 import {
   GUEST_CART_COOKIE,
   getCurrentUser,
@@ -8,6 +13,11 @@ import {
   getOrCreateGuestToken,
   verifySameOriginRequest,
 } from "@/lib/auth";
+import {
+  applyCookieCartCoupon,
+  getCookieCartSummary,
+} from "@/lib/cookie-store-fallback";
+import { resolveDatabaseUrls } from "@/lib/env";
 import { applyCouponSchema } from "@/lib/validation/schemas";
 import {
   getOrCreateCart,
@@ -16,13 +26,26 @@ import {
 } from "@/server/services/cart.service";
 
 export async function GET(req: NextRequest) {
+  const deliveryParam = (req.nextUrl.searchParams.get("delivery") ?? "standard") as
+    | "standard"
+    | "express"
+    | "white_glove";
+
   try {
+    if (!resolveDatabaseUrls().databaseUrl) {
+      return apiOk({ cart: await getCookieCartSummary(deliveryParam) });
+    }
+
     const user = await getCurrentUser();
     const guestToken = user
       ? null
       : await getOptionalGuestToken(GUEST_CART_COOKIE);
 
     if (!user && !guestToken) {
+      const cookieFallback = await getCookieCartSummary(deliveryParam);
+      if (cookieFallback.items.length > 0) {
+        return apiOk({ cart: cookieFallback });
+      }
       return apiOk({
         cart: {
           cartId: null,
@@ -48,34 +71,52 @@ export async function GET(req: NextRequest) {
     }
 
     const cart = await getOrCreateCart({ userId: user?.id, guestToken });
-    const deliveryParam = req.nextUrl.searchParams.get("delivery") as
-      | "standard"
-      | "express"
-      | "white_glove"
-      | null;
     const summary = await summarizeCart(cart, {
-      deliveryMethodId: deliveryParam ?? "standard",
+      deliveryMethodId: deliveryParam,
       customerEmail: user?.email,
       userId: user?.id,
     });
 
+    if (summary.items.length === 0) {
+      const cookieFallback = await getCookieCartSummary(deliveryParam);
+      if (cookieFallback.items.length > 0) {
+        return apiOk({ cart: cookieFallback });
+      }
+    }
+
     return apiOk({ cart: summary });
   } catch (err) {
+    if (isDatabaseUnavailableError(err)) {
+      return apiOk({ cart: await getCookieCartSummary(deliveryParam) });
+    }
     return apiError(err);
   }
 }
 
 export async function POST(req: NextRequest) {
+  let body: { action?: unknown; code?: string } = {};
   try {
     await verifySameOriginRequest();
+    body = await req.json();
+
+    if (!resolveDatabaseUrls().databaseUrl) {
+      if (body?.action === "remove_coupon") {
+        return apiOk({ cart: await applyCookieCartCoupon(null) });
+      }
+      const parsed = applyCouponSchema.parse(body);
+      return apiOk({ cart: await applyCookieCartCoupon(parsed.code) });
+    }
+
     const user = await getCurrentUser();
     const guestToken = user
       ? null
       : await getOrCreateGuestToken(GUEST_CART_COOKIE);
     const cart = await getOrCreateCart({ userId: user?.id, guestToken });
 
-    const body = await req.json();
     if (body?.action === "remove_coupon") {
+      if ((await getCookieCartSummary()).items.length > 0) {
+        return apiOk({ cart: await applyCookieCartCoupon(null) });
+      }
       await db.cart.update({
         where: { id: cart.id },
         data: { couponId: null },
@@ -87,6 +128,10 @@ export async function POST(req: NextRequest) {
     const parsed = applyCouponSchema.parse(body);
     const currentSummary = await summarizeCart(cart, { userId: user?.id });
     if (currentSummary.items.length === 0) {
+      const cookieFallback = await getCookieCartSummary();
+      if (cookieFallback.items.length > 0) {
+        return apiOk({ cart: await applyCookieCartCoupon(parsed.code) });
+      }
       throw new AppError(400, "EMPTY_CART", "Add items to your basket before applying a code.");
     }
 
@@ -115,6 +160,17 @@ export async function POST(req: NextRequest) {
       }),
     });
   } catch (err) {
+    if (isDatabaseUnavailableError(err)) {
+      try {
+        if (body?.action === "remove_coupon") {
+          return apiOk({ cart: await applyCookieCartCoupon(null) });
+        }
+        const parsed = applyCouponSchema.parse(body);
+        return apiOk({ cart: await applyCookieCartCoupon(parsed.code) });
+      } catch (fallbackErr) {
+        return apiError(fallbackErr);
+      }
+    }
     return apiError(err);
   }
 }

@@ -1,12 +1,19 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { apiError, apiOk, AppError } from "@/lib/api-response";
+import {
+  apiError,
+  apiOk,
+  AppError,
+  isDatabaseUnavailableError,
+} from "@/lib/api-response";
 import {
   GUEST_CART_COOKIE,
   getCurrentUser,
   getOptionalGuestToken,
   verifySameOriginRequest,
 } from "@/lib/auth";
+import { updateCookieCartItem } from "@/lib/cookie-store-fallback";
+import { resolveDatabaseUrls } from "@/lib/env";
 import { cartUpdateItemSchema } from "@/lib/validation/schemas";
 import {
   getOrCreateCart,
@@ -18,10 +25,16 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  let id = "";
+  let parsed: { quantity: number } | null = null;
   try {
     await verifySameOriginRequest();
-    const { id } = await context.params;
-    const parsed = cartUpdateItemSchema.parse(await req.json());
+    id = (await context.params).id;
+    parsed = cartUpdateItemSchema.parse(await req.json());
+
+    if (!resolveDatabaseUrls().databaseUrl || id.startsWith("ci-")) {
+      return apiOk({ cart: await updateCookieCartItem(id, parsed.quantity) });
+    }
 
     const user = await getCurrentUser();
     const guestToken = user
@@ -59,6 +72,13 @@ export async function PATCH(
       }),
     });
   } catch (err) {
+    if (parsed && isDatabaseUnavailableError(err)) {
+      try {
+        return apiOk({ cart: await updateCookieCartItem(id, parsed.quantity) });
+      } catch (fallbackErr) {
+        return apiError(fallbackErr);
+      }
+    }
     return apiError(err);
   }
 }
@@ -67,9 +87,15 @@ export async function DELETE(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  let id = "";
   try {
     await verifySameOriginRequest();
-    const { id } = await context.params;
+    id = (await context.params).id;
+
+    if (!resolveDatabaseUrls().databaseUrl || id.startsWith("ci-")) {
+      return apiOk({ cart: await updateCookieCartItem(id, 0) });
+    }
+
     const user = await getCurrentUser();
     const guestToken = user
       ? null
@@ -91,6 +117,13 @@ export async function DELETE(
       }),
     });
   } catch (err) {
+    if (isDatabaseUnavailableError(err)) {
+      try {
+        return apiOk({ cart: await updateCookieCartItem(id, 0) });
+      } catch (fallbackErr) {
+        return apiError(fallbackErr);
+      }
+    }
     return apiError(err);
   }
 }

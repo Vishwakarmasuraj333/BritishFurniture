@@ -1080,3 +1080,7 @@ export function getFallbackProductBySlug(slug: string) {
     related,
   };
 }
+
+export function getFallbackProductById(id: string) {
+  return FALLBACK_PRODUCTS.find((p) => p.id === id) ?? null;
+}
