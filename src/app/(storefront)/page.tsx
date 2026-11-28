@@ -18,7 +18,10 @@ import {
   getNavigationCategories,
   queryProducts,
 } from "@/server/services/catalogue.service";
-import { getStoreConfig } from "@/server/services/settings.service";
+import {
+  DEFAULT_STORE_CONFIG,
+  getStoreConfig,
+} from "@/server/services/settings.service";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { HeroSlider } from "@/components/storefront/HeroSlider";
 import { DepartmentShowcase } from "@/components/storefront/DepartmentShowcase";
@@ -78,9 +81,22 @@ export default async function HomePage() {
   let results: Awaited<ReturnType<typeof loadHomeData>>;
   try {
     results = await loadHomeData(now);
-  } catch {
-    await new Promise((r) => setTimeout(r, 150));
-    results = await loadHomeData(now);
+  } catch (firstErr) {
+    try {
+      await new Promise((r) => setTimeout(r, 150));
+      results = await loadHomeData(now);
+    } catch (retryErr) {
+      console.error("[HomePage] Falling back after database load error:", retryErr ?? firstErr);
+      results = [
+        [],
+        { items: [], total: 0, page: 1, pageSize: 48, totalPages: 0 },
+        [],
+        [],
+        [],
+        [],
+        DEFAULT_STORE_CONFIG,
+      ];
+    }
   }
   const [
     categories,

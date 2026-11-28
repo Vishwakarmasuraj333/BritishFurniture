@@ -1,13 +1,30 @@
 import crypto from "node:crypto";
-import argon2 from "argon2";
+import bcrypt from "bcryptjs";
+
+async function loadArgon2() {
+  try {
+    const mod = await import("argon2");
+    return mod.default ?? mod;
+  } catch {
+    return null;
+  }
+}
 
 export async function hashPassword(password: string): Promise<string> {
-  return argon2.hash(password, {
-    type: argon2.argon2id,
-    memoryCost: 19456,
-    timeCost: 2,
-    parallelism: 1,
-  });
+  const argon2 = await loadArgon2();
+  if (argon2) {
+    try {
+      return await argon2.hash(password, {
+        type: argon2.argon2id,
+        memoryCost: 19456,
+        timeCost: 2,
+        parallelism: 1,
+      });
+    } catch {
+      // Fallback to pure-JS bcrypt when native prebuilds are unavailable
+    }
+  }
+  return bcrypt.hash(password, 12);
 }
 
 export async function verifyPassword(
@@ -15,6 +32,11 @@ export async function verifyPassword(
   password: string
 ): Promise<boolean> {
   try {
+    if (hash.startsWith("$2a$") || hash.startsWith("$2b$") || hash.startsWith("$2y$")) {
+      return await bcrypt.compare(password, hash);
+    }
+    const argon2 = await loadArgon2();
+    if (!argon2) return false;
     return await argon2.verify(hash, password);
   } catch {
     return false;

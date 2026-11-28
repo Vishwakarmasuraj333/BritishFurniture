@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   ...(process.env.NEXT_OUTPUT_STANDALONE === "true" ? { output: "standalone" } : {}),
+  serverExternalPackages: ["argon2", "@prisma/client"],
   images: {
     remotePatterns: [
       {

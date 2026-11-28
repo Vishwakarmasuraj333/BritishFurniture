@@ -40,8 +40,14 @@ export default async function ProductsPage({
       sort: (str("sort") as never) ?? "featured",
       page: num("page") ?? 1,
       pageSize: 12,
-    }),
-    getNavigationCategories(),
+    }).catch(() => ({
+      items: [],
+      total: 0,
+      page: num("page") ?? 1,
+      pageSize: 12,
+      totalPages: 0,
+    })),
+    getNavigationCategories().catch(() => []),
   ]);
 
   return (
