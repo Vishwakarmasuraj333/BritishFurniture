@@ -23,9 +23,74 @@ import {
   getStoreConfig,
 } from "@/server/services/settings.service";
 import { ProductCard } from "@/components/storefront/ProductCard";
-import { HeroSlider } from "@/components/storefront/HeroSlider";
+import { HeroSlider, type HeroSlide } from "@/components/storefront/HeroSlider";
 import { DepartmentShowcase } from "@/components/storefront/DepartmentShowcase";
 import { ProductImage } from "@/components/ui/ProductImage";
+
+const DEFAULT_HERO_SLIDES: HeroSlide[] = [
+  {
+    id: "fallback-hero-1",
+    badgeText: "Special Offer",
+    title: "Furniture For Sale — Up to 50% Off Selected Ranges",
+    subtitle:
+      "Commercial seating, executive chairs, soft seating, and tailored contract tables ready for rapid UK dispatch.",
+    ctaText: "Explore Offers",
+    ctaHref: "/products",
+    imageUrl: "/images/banners/hero-slide-1-hd.jpg",
+  },
+  {
+    id: "fallback-hero-2",
+    badgeText: "Mega Sale",
+    title: "Up to 50% Off Soft Seating & Sofa Collections",
+    subtitle:
+      "Acoustic reception sofas, modular waiting-room seating, and upholstered suites built for UK workplaces.",
+    ctaText: "Shop Now",
+    ctaHref: "/categories/soft-seating",
+    imageUrl: "/images/banners/hero-slide-2-hd.jpg",
+  },
+  {
+    id: "fallback-hero-3",
+    badgeText: "Featured Seating",
+    title: "Furniture You Will Love — Ergonomic & Studio Seating",
+    subtitle:
+      "Accent chairs, cantilevered visitor frames, and posture-certified task seating.",
+    ctaText: "Buy Now",
+    ctaHref: "/categories/seating",
+    imageUrl: "/images/banners/hero-slide-3-hd.jpg",
+  },
+];
+
+const DEFAULT_CATEGORY_TILES = [
+  {
+    id: "fallback-cat-furniture",
+    name: "Furniture",
+    slug: "furniture",
+    imageUrl: "/images/catalog/furniture-cat.jpg",
+  },
+  {
+    id: "fallback-cat-soft-seating",
+    name: "Soft Seating",
+    slug: "soft-seating",
+    imageUrl: "/images/catalog/soft-seating-cat.jpg",
+  },
+  {
+    id: "fallback-cat-seating",
+    name: "Seating",
+    slug: "seating",
+    imageUrl: "/images/catalog/seating-cat.jpg",
+  },
+];
+
+const DEFAULT_PROMO_BANNER = {
+  id: "fallback-promo-1",
+  badgeText: "Coordinated Fit-Outs",
+  title: "Save on Complete Workstation Bundles",
+  subtitle:
+    "Matched cantilever desks, lockable steel pedestals, and breathable ergonomic task chairs ready for rapid dispatch.",
+  ctaText: "Shop Bundles",
+  ctaHref: "/categories/bundle",
+  imageUrl: "/images/catalog/bundle-cat.jpg",
+};
 
 export const dynamic = "force-dynamic";
 
@@ -108,13 +173,17 @@ export default async function HomePage() {
     config,
   ] = results;
 
-  const promo = promoBanners[0];
+  const displayHeroSlides =
+    heroBanners.length > 0 ? heroBanners : DEFAULT_HERO_SLIDES;
+  const promo = promoBanners[0] ?? DEFAULT_PROMO_BANNER;
   const furnitureCat = categories.find((c) => c.slug === "furniture");
   const softSeatingCat = categories.find((c) => c.slug === "soft-seating");
   const seatingCat = categories.find((c) => c.slug === "seating");
-  const promoCategoryTiles = [furnitureCat, softSeatingCat, seatingCat].filter(
+  const dbCategoryTiles = [furnitureCat, softSeatingCat, seatingCat].filter(
     (c): c is NonNullable<typeof c> => Boolean(c)
   );
+  const promoCategoryTiles =
+    dbCategoryTiles.length > 0 ? dbCategoryTiles : DEFAULT_CATEGORY_TILES;
 
   const allPublished = catalogueRes.items;
   const bestsellersRes = {
@@ -147,8 +216,8 @@ export default async function HomePage() {
 
   return (
     <div className="bf-animate-fade-in">
-      {/* 1. Full-Width Promotional Hero Slider (DB-backed) */}
-      <HeroSlider slides={heroBanners} />
+      {/* 1. Full-Width Promotional Hero Slider (DB-backed with resilient HD fallback) */}
+      <HeroSlider slides={displayHeroSlides} />
 
       {/* 2. Clean White Trust & Service Icon Strip (Exact Reference Icons) */}
       <section
@@ -296,7 +365,8 @@ export default async function HomePage() {
       )}
 
       {/* 3. Curated Workspace Zones (Database Categories) */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16">
+      {categories.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
           <div>
             <p className="text-[11px] uppercase tracking-[0.2em] text-burgundy font-semibold">
@@ -365,7 +435,8 @@ export default async function HomePage() {
             </div>
           ))}
         </div>
-      </section>
+        </section>
+      )}
 
       {/* 4. Active Promotional Offers (Rendered strictly from active DB Coupons) */}
       {activeCoupons.length > 0 && (
