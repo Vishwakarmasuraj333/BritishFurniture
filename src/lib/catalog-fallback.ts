@@ -753,6 +753,17 @@ const FALLBACK_CMS_PAGES: Record<
     seoDescription:
       "Clear UK mainland delivery options, lead times, and two-person assembly services.",
   },
+  delivery: {
+    slug: "delivery",
+    title: "Delivery & Warranty",
+    template: "POLICY",
+    excerpt:
+      "UK mainland delivery services, installation lead times, and our 5-year commercial furniture warranty.",
+    body: "## UK Mainland Delivery\n\n- **Standard UK Mainland Delivery:** £19.95 (Free on qualifying orders over £250 GBP).\n- **Next-Day Priority Courier:** £39.95 on in-stock items ordered before 2:00pm.\n- **Two-Person Room-of-Choice & Assembly:** £89.00.\n\n*Note: Final Highlands, Islands, and Northern Ireland surcharges are confirmed prior to dispatch.*\n\n## Commercial Warranty\n\nAll contract seating, sit-stand desks, and commercial storage units include up to a **5-year structural warranty** against manufacturing defects under normal 8-hour daily commercial use (unless otherwise specified on the product datasheet).\n\nFor delivery scheduling or warranty support, call our Southampton trade desk on **03303209609** or email **trade@britishfurniture.co.uk**.",
+    seoTitle: "Delivery & Warranty | British Furniture",
+    seoDescription:
+      "UK mainland delivery options, installation lead times, and commercial warranty coverage from British Furniture.",
+  },
   returns: {
     slug: "returns",
     title: "Returns & Refunds Policy",

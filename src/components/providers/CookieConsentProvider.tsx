@@ -14,6 +14,7 @@ import {
   type ConsentStatus,
   type CookieCategoryKey,
   type CookieConsentRecord,
+  type FunctionalPrefs,
   type OptionalCategoryInput,
   clearDisallowedOptionalCookies,
   createConsentRecord,
@@ -21,7 +22,9 @@ import {
   hasCategoryConsent,
   isConsentRecordValid,
   readClientConsentCookie,
+  readFunctionalPrefsCookie,
   writeClientConsentCookie,
+  writeFunctionalPrefsCookie,
 } from "@/lib/cookie-consent";
 import { CookieConsentBanner } from "@/components/privacy/CookieConsentBanner";
 import { CookiePreferencesModal } from "@/components/privacy/CookiePreferencesModal";
@@ -38,12 +41,14 @@ declare global {
 
 interface CookieConsentContextValue {
   consent: CookieConsentRecord | null;
+  functionalPrefs: FunctionalPrefs | null;
   hasValidConsent: boolean;
   isBannerVisible: boolean;
   isPreferencesOpen: boolean;
   ga4Configured: boolean;
   metaPixelConfigured: boolean;
   hasConsentFor: (category: CookieCategoryKey) => boolean;
+  updateFunctionalPrefs: (prefs: Omit<FunctionalPrefs, "updatedAt">) => void;
   acceptAll: () => Promise<void>;
   rejectOptional: () => Promise<void>;
   savePreferences: (categories: OptionalCategoryInput) => Promise<void>;
@@ -72,6 +77,9 @@ export function CookieConsentProvider({
   const [consent, setConsent] = useState<CookieConsentRecord | null>(() =>
     isConsentRecordValid(initialConsent) ? initialConsent : null
   );
+  const [functionalPrefs, setFunctionalPrefs] = useState<FunctionalPrefs | null>(
+    null
+  );
   const [hydrated, setHydrated] = useState(false);
   const [isPreferencesOpen, setIsPreferencesOpen] = useState(false);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
@@ -86,6 +94,11 @@ export function CookieConsentProvider({
       const activeRecord = clientRecord ?? (isConsentRecordValid(initialConsent) ? initialConsent : null);
       setConsent(activeRecord);
       clearDisallowedOptionalCookies(activeRecord);
+      setFunctionalPrefs(
+        hasCategoryConsent(activeRecord, "functional")
+          ? readFunctionalPrefsCookie()
+          : null
+      );
       setHydrated(true);
     });
     return () => cancelAnimationFrame(raf);
@@ -116,12 +129,32 @@ export function CookieConsentProvider({
     }
   }, [consent, cleanGa4Id, cleanMetaId, analyticsConsented, marketingConsented]);
 
+  const updateFunctionalPrefs = useCallback(
+    (prefs: Omit<FunctionalPrefs, "updatedAt">) => {
+      const saved = writeFunctionalPrefsCookie(consent, prefs);
+      setFunctionalPrefs(saved);
+    },
+    [consent]
+  );
+
   const persistConsent = useCallback(
     async (categories: OptionalCategoryInput, status: ConsentStatus) => {
       const nextRecord = createConsentRecord(categories, status);
       setConsent(nextRecord);
       writeClientConsentCookie(nextRecord);
       clearDisallowedOptionalCookies(nextRecord);
+      if (hasCategoryConsent(nextRecord, "functional")) {
+        const current = readFunctionalPrefsCookie();
+        const saved =
+          current ??
+          writeFunctionalPrefsCookie(nextRecord, {
+            preferredSort: "featured",
+            preferredInStockOnly: false,
+          });
+        setFunctionalPrefs(saved);
+      } else {
+        setFunctionalPrefs(null);
+      }
 
       try {
         const res = await fetch("/api/v1/privacy/consent", {
@@ -206,12 +239,14 @@ export function CookieConsentProvider({
   const value = useMemo<CookieConsentContextValue>(
     () => ({
       consent,
+      functionalPrefs,
       hasValidConsent,
       isBannerVisible,
       isPreferencesOpen,
       ga4Configured: Boolean(cleanGa4Id),
       metaPixelConfigured: Boolean(cleanMetaId),
       hasConsentFor,
+      updateFunctionalPrefs,
       acceptAll,
       rejectOptional,
       savePreferences,
@@ -221,12 +256,14 @@ export function CookieConsentProvider({
     }),
     [
       consent,
+      functionalPrefs,
       hasValidConsent,
       isBannerVisible,
       isPreferencesOpen,
       cleanGa4Id,
       cleanMetaId,
       hasConsentFor,
+      updateFunctionalPrefs,
       acceptAll,
       rejectOptional,
       savePreferences,
@@ -272,4 +309,8 @@ export function useCookieConsent() {
     throw new Error("useCookieConsent must be used inside CookieConsentProvider");
   }
   return ctx;
+}
+
+export function useOptionalCookieConsent() {
+  return useContext(CookieConsentContext);
 }

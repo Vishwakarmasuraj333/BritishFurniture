@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { SlidersHorizontal, RotateCcw, X } from "lucide-react";
 import { ProductCard, ProductCardData } from "./ProductCard";
+import { useOptionalCookieConsent } from "@/components/providers/CookieConsentProvider";
 
 interface CatalogueBrowserProps {
   title: string;
@@ -32,6 +33,7 @@ export function CatalogueBrowser({
 }: CatalogueBrowserProps) {
   const router = useRouter();
   const sp = useSearchParams();
+  const cookieCtx = useOptionalCookieConsent();
 
   const currentSort = sp.get("sort") ?? "featured";
   const inStockOnly = sp.get("inStock") === "true";
@@ -48,6 +50,22 @@ export function CatalogueBrowser({
     }
     if (!("page" in updates)) {
       next.delete("page");
+    }
+    if (cookieCtx?.hasConsentFor("functional")) {
+      const nextSort = next.get("sort") ?? "featured";
+      const nextInStock = next.get("inStock") === "true";
+      if (
+        nextSort === "featured" ||
+        nextSort === "price_asc" ||
+        nextSort === "price_desc" ||
+        nextSort === "newest" ||
+        nextSort === "name_asc"
+      ) {
+        cookieCtx.updateFunctionalPrefs({
+          preferredSort: nextSort,
+          preferredInStockOnly: nextInStock,
+        });
+      }
     }
     const qs = next.toString();
     router.push(qs ? `${basePath}?${qs}` : basePath);

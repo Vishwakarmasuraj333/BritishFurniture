@@ -192,6 +192,7 @@ export function StoreFooter({
           </h3>
           <ul className="space-y-2.5 text-xs text-stone">
             <li><Link href="/orders/track" prefetch={false} className="hover:text-burgundy transition-colors">Track Your Order</Link></li>
+            <li><Link href="/delivery" prefetch={false} className="hover:text-burgundy transition-colors">Delivery &amp; Warranty</Link></li>
             <li><Link href="/shipping" prefetch={false} className="hover:text-burgundy transition-colors">Shipping &amp; Delivery</Link></li>
             <li><Link href="/returns" prefetch={false} className="hover:text-burgundy transition-colors">Returns &amp; Refunds</Link></li>
             <li><Link href="/faqs" prefetch={false} className="hover:text-burgundy transition-colors">Frequently Asked Questions</Link></li>

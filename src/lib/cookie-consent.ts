@@ -1,7 +1,14 @@
 export const CONSENT_COOKIE_NAME = "bf_cookie_consent";
 export const FUNCTIONAL_PREFS_COOKIE_NAME = "bf_functional_prefs";
+export const FUNCTIONAL_PREFS_MAX_AGE_SECONDS = 90 * 24 * 60 * 60; // 90 days
 export const CONSENT_POLICY_VERSION = "2026-11-27";
 export const CONSENT_MAX_AGE_SECONDS = 180 * 24 * 60 * 60; // 180 days
+
+export interface FunctionalPrefs {
+  preferredSort?: "featured" | "price_asc" | "price_desc" | "newest" | "name_asc";
+  preferredInStockOnly?: boolean;
+  updatedAt: string;
+}
 
 export type CookieCategoryKey =
   | "necessary"
@@ -360,5 +367,59 @@ export function clearDisallowedOptionalCookies(
     }
   } catch {
     // ignore storage restriction
+  }
+}
+
+export function readFunctionalPrefsCookie(): FunctionalPrefs | null {
+  if (typeof document === "undefined") return null;
+  try {
+    const cookiesList = document.cookie ? document.cookie.split("; ") : [];
+    const prefix = `${FUNCTIONAL_PREFS_COOKIE_NAME}=`;
+    const match = cookiesList.find((entry) => entry.startsWith(prefix));
+    if (!match) return null;
+    const raw = match.slice(prefix.length);
+    if (!raw || raw.length > 1024) return null;
+    const parsed = JSON.parse(decodeURIComponent(raw)) as Partial<FunctionalPrefs>;
+    if (!parsed || typeof parsed !== "object") return null;
+    return {
+      preferredSort: parsed.preferredSort,
+      preferredInStockOnly:
+        typeof parsed.preferredInStockOnly === "boolean"
+          ? parsed.preferredInStockOnly
+          : undefined,
+      updatedAt:
+        typeof parsed.updatedAt === "string"
+          ? parsed.updatedAt
+          : new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function writeFunctionalPrefsCookie(
+  record: CookieConsentRecord | null,
+  prefs: Omit<FunctionalPrefs, "updatedAt">
+): FunctionalPrefs | null {
+  if (typeof document === "undefined") return null;
+  if (!hasCategoryConsent(record, "functional")) {
+    expireClientCookie(FUNCTIONAL_PREFS_COOKIE_NAME);
+    return null;
+  }
+  const nextPrefs: FunctionalPrefs = {
+    ...prefs,
+    updatedAt: new Date().toISOString(),
+  };
+  try {
+    const secureFlag =
+      typeof window !== "undefined" && window.location.protocol === "https:"
+        ? "; Secure"
+        : "";
+    document.cookie = `${FUNCTIONAL_PREFS_COOKIE_NAME}=${encodeURIComponent(
+      JSON.stringify(nextPrefs)
+    )}; Path=/; Max-Age=${FUNCTIONAL_PREFS_MAX_AGE_SECONDS}; SameSite=Lax${secureFlag}`;
+    return nextPrefs;
+  } catch {
+    return null;
   }
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { db } from "@/lib/db";
 import { getFallbackCmsPageBySlug } from "@/lib/catalog-fallback";
+import { COOKIE_INVENTORY } from "@/lib/cookie-consent";
 import { CookieSettingsButton } from "@/components/privacy/CookieSettingsButton";
 
 export const dynamic = "force-dynamic";
@@ -15,9 +16,7 @@ async function loadCmsPage(slug: string) {
     if (page) {
       return page.status === "PUBLISHED" ? page : null;
     }
-    const count = await db.cmsPage.count();
-    if (count === 0) return getFallbackCmsPageBySlug(slug);
-    return null;
+    return getFallbackCmsPageBySlug(slug);
   } catch {
     return getFallbackCmsPageBySlug(slug);
   }
@@ -127,6 +126,56 @@ export default async function CmsContentPage({
       <div className="bg-paper border border-border rounded-3xl p-6 sm:p-10 space-y-4 text-sm sm:text-base shadow-2xs">
         {renderCmsBody(page.body)}
       </div>
+
+      {page.slug === "privacy-policy" && (
+        <section className="mt-8 bg-paper border border-border rounded-3xl p-6 sm:p-8 space-y-4 shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-serif text-2xl font-semibold text-charcoal">
+                Cookie Inventory &amp; Retention Schedule
+              </h2>
+              <p className="text-xs text-stone mt-0.5">
+                Live declaration of first-party and optional third-party cookies used on British Furniture.
+              </p>
+            </div>
+            <CookieSettingsButton
+              label="Manage Cookie Settings"
+              className="rounded-xl border border-burgundy bg-paper px-4 py-2 text-xs font-semibold text-burgundy hover:bg-burgundy-soft transition-colors cursor-pointer"
+            />
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-linen/70 border-b border-border text-stone">
+                <tr>
+                  <th className="py-3 px-3">Cookie</th>
+                  <th className="py-3 px-3">Category</th>
+                  <th className="py-3 px-3">Purpose</th>
+                  <th className="py-3 px-3">Retention</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {COOKIE_INVENTORY.map((item) => (
+                  <tr key={item.name} className="align-top">
+                    <td className="py-3 px-3 font-mono font-semibold text-charcoal whitespace-nowrap">
+                      {item.name}
+                    </td>
+                    <td className="py-3 px-3 capitalize text-burgundy font-medium whitespace-nowrap">
+                      {item.category}
+                    </td>
+                    <td className="py-3 px-3 text-stone leading-relaxed">
+                      <p>{item.purpose}</p>
+                      <p className="text-[11px] text-stone/80 mt-0.5">{item.condition}</p>
+                    </td>
+                    <td className="py-3 px-3 text-charcoal whitespace-nowrap">
+                      {item.retention}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       <div className="mt-8 flex flex-wrap gap-3">
         <Link

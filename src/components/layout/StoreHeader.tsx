@@ -45,6 +45,8 @@ interface StoreHeaderProps {
 
 export function StoreHeader({
   categories,
+  announcementEnabled,
+  announcementText,
   supportPhone,
 }: StoreHeaderProps) {
   const router = useRouter();
@@ -56,6 +58,7 @@ export function StoreHeader({
   const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const searchWrapRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const q = searchQuery.trim();
@@ -91,10 +94,22 @@ export function StoreHeader({
       ) {
         setShowSuggestions(false);
       }
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+        setOpenDesktopMenu(null);
+      }
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (!openDesktopMenu) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenDesktopMenu(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openDesktopMenu]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -117,11 +132,13 @@ export function StoreHeader({
 
   return (
     <header className="sticky top-0 z-40 bg-paper/95 backdrop-blur-md border-b border-border shadow-2xs">
-      {/* 1. Clean Top Utility Bar (Matching British Furniture Header Reference) */}
-      <div className="hidden md:block bg-white">
-        <div className="max-w-7xl mx-auto px-6 h-8 flex items-center justify-between text-xs text-stone">
-          <span className="text-charcoal/85">
-            Welcome to British Furniture !
+      {/* 1. Clean Top Utility Bar */}
+      <div className="hidden md:block bg-white border-b border-border/50">
+        <div className="max-w-7xl mx-auto px-6 h-8 flex items-center justify-between gap-4 text-xs text-stone">
+          <span className="text-charcoal/85 truncate">
+            {announcementEnabled && announcementText
+              ? announcementText
+              : "Welcome to British Furniture!"}
           </span>
           <div className="flex items-center gap-5 shrink-0">
             <Link
@@ -314,8 +331,9 @@ export function StoreHeader({
         </form>
       </div>
 
-      {/* 4. Desktop Mega-Menu Navigation (Centered Crimson Bar Matching Reference) */}
+      {/* 4. Desktop Mega-Menu Navigation (Centered Crimson Bar) */}
       <nav
+        ref={navRef}
         aria-label="Main navigation"
         className="hidden lg:block bg-burgundy text-paper"
         onMouseLeave={() => setOpenDesktopMenu(null)}
@@ -324,6 +342,8 @@ export function StoreHeader({
           <div className="flex items-center justify-center gap-5">
             <Link
               href="/"
+              onMouseEnter={() => setOpenDesktopMenu(null)}
+              onFocus={() => setOpenDesktopMenu(null)}
               className="px-3 py-2 rounded-md hover:bg-burgundy-dark transition-colors"
             >
               Home
@@ -332,43 +352,59 @@ export function StoreHeader({
             <Link
               href="/products"
               onMouseEnter={() => setOpenDesktopMenu("products")}
+              onFocus={() => setOpenDesktopMenu("products")}
+              onClick={() => setOpenDesktopMenu(null)}
+              aria-haspopup="true"
+              aria-expanded={openDesktopMenu === "products"}
               className="px-3 py-2 rounded-md hover:bg-burgundy-dark transition-colors inline-flex items-center gap-1"
             >
               Products
-              <ChevronDown className="w-3.5 h-3.5 opacity-85" />
+              <ChevronDown
+                className={`w-3.5 h-3.5 opacity-85 transition-transform duration-200 ${
+                  openDesktopMenu === "products" ? "rotate-180" : ""
+                }`}
+              />
             </Link>
 
             <div
               onMouseEnter={() => setOpenDesktopMenu("services")}
+              onFocus={() => setOpenDesktopMenu("services")}
               className="relative"
             >
               <Link
                 href="/services"
+                onClick={() => setOpenDesktopMenu(null)}
+                aria-haspopup="true"
+                aria-expanded={openDesktopMenu === "services"}
                 className="px-3 py-2 rounded-md hover:bg-burgundy-dark transition-colors inline-flex items-center gap-1"
               >
                 Services
-                <ChevronDown className="w-3.5 h-3.5 opacity-85" />
+                <ChevronDown
+                  className={`w-3.5 h-3.5 opacity-85 transition-transform duration-200 ${
+                    openDesktopMenu === "services" ? "rotate-180" : ""
+                  }`}
+                />
               </Link>
               {openDesktopMenu === "services" && (
                 <div className="absolute left-0 top-full w-64 bg-paper text-charcoal border border-border rounded-b-2xl shadow-2xl py-2 z-50 bf-animate-pop-in">
                   <Link
                     href="/services"
                     onClick={() => setOpenDesktopMenu(null)}
-                    className="block px-4 py-2.5 text-sm hover:bg-linen hover:text-burgundy"
+                    className="block px-4 py-2.5 text-sm hover:bg-linen hover:text-burgundy transition-colors"
                   >
                     Workspace Services
                   </Link>
                   <Link
                     href="/services/install-calculator"
                     onClick={() => setOpenDesktopMenu(null)}
-                    className="block px-4 py-2.5 text-sm hover:bg-linen hover:text-burgundy"
+                    className="block px-4 py-2.5 text-sm hover:bg-linen hover:text-burgundy transition-colors"
                   >
                     Installation Estimator
                   </Link>
                   <Link
                     href="/contact?type=BESPOKE"
                     onClick={() => setOpenDesktopMenu(null)}
-                    className="block px-4 py-2.5 text-sm hover:bg-linen hover:text-burgundy"
+                    className="block px-4 py-2.5 text-sm hover:bg-linen hover:text-burgundy transition-colors"
                   >
                     Bespoke &amp; Special Orders
                   </Link>
@@ -378,35 +414,64 @@ export function StoreHeader({
 
             <div
               onMouseEnter={() => setOpenDesktopMenu("about")}
+              onFocus={() => setOpenDesktopMenu("about")}
               className="relative"
             >
               <Link
                 href="/about"
+                onClick={() => setOpenDesktopMenu(null)}
+                aria-haspopup="true"
+                aria-expanded={openDesktopMenu === "about"}
                 className="px-3 py-2 rounded-md hover:bg-burgundy-dark transition-colors inline-flex items-center gap-1"
               >
                 About Us
-                <ChevronDown className="w-3.5 h-3.5 opacity-85" />
+                <ChevronDown
+                  className={`w-3.5 h-3.5 opacity-85 transition-transform duration-200 ${
+                    openDesktopMenu === "about" ? "rotate-180" : ""
+                  }`}
+                />
               </Link>
               {openDesktopMenu === "about" && (
-                <div className="absolute left-0 top-full w-56 bg-paper text-charcoal border border-border rounded-b-2xl shadow-2xl py-2 z-50 bf-animate-pop-in">
+                <div className="absolute left-0 top-full w-60 bg-paper text-charcoal border border-border rounded-b-2xl shadow-2xl py-2 z-50 bf-animate-pop-in">
                   <Link
                     href="/about"
                     onClick={() => setOpenDesktopMenu(null)}
-                    className="block px-4 py-2.5 text-sm hover:bg-linen hover:text-burgundy"
+                    className="block px-4 py-2.5 text-sm hover:bg-linen hover:text-burgundy transition-colors"
                   >
                     About British Furniture
                   </Link>
                   <Link
                     href="/delivery"
                     onClick={() => setOpenDesktopMenu(null)}
-                    className="block px-4 py-2.5 text-sm hover:bg-linen hover:text-burgundy"
+                    className="block px-4 py-2.5 text-sm hover:bg-linen hover:text-burgundy transition-colors"
                   >
                     Delivery &amp; Warranty
                   </Link>
                   <Link
+                    href="/shipping"
+                    onClick={() => setOpenDesktopMenu(null)}
+                    className="block px-4 py-2.5 text-sm hover:bg-linen hover:text-burgundy transition-colors"
+                  >
+                    Shipping &amp; Lead Times
+                  </Link>
+                  <Link
+                    href="/returns"
+                    onClick={() => setOpenDesktopMenu(null)}
+                    className="block px-4 py-2.5 text-sm hover:bg-linen hover:text-burgundy transition-colors"
+                  >
+                    Returns &amp; Refunds
+                  </Link>
+                  <Link
+                    href="/faqs"
+                    onClick={() => setOpenDesktopMenu(null)}
+                    className="block px-4 py-2.5 text-sm hover:bg-linen hover:text-burgundy transition-colors"
+                  >
+                    FAQs
+                  </Link>
+                  <Link
                     href="/contact"
                     onClick={() => setOpenDesktopMenu(null)}
-                    className="block px-4 py-2.5 text-sm hover:bg-linen hover:text-burgundy"
+                    className="block px-4 py-2.5 text-sm hover:bg-linen hover:text-burgundy transition-colors"
                   >
                     Contact &amp; Showroom
                   </Link>
@@ -416,43 +481,57 @@ export function StoreHeader({
           </div>
 
           {openDesktopMenu === "products" && (
-            <div className="absolute left-4 right-4 top-full bg-paper text-charcoal border border-border rounded-b-2xl shadow-2xl p-7 grid grid-cols-4 gap-6 z-50 bf-animate-pop-in">
-              {categories.map((cat) => (
-                <div key={cat.id} className="space-y-2.5">
-                  <Link
-                    href={`/categories/${cat.slug}`}
-                    onClick={() => setOpenDesktopMenu(null)}
-                    className="font-serif text-xl font-semibold text-burgundy hover:underline flex items-center justify-between border-b border-border pb-1.5"
-                  >
-                    <span>{cat.name}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
-                  <ul className="space-y-1.5">
-                    {cat.children.slice(0, 8).map((sub) => (
-                      <li key={sub.id}>
-                        <Link
-                          href={`/categories/${sub.slug}`}
-                          onClick={() => setOpenDesktopMenu(null)}
-                          className="text-xs text-stone hover:text-burgundy transition-colors"
-                        >
-                          {sub.name}
-                        </Link>
-                      </li>
-                    ))}
-                    {cat.children.length === 0 && (
-                      <li>
-                        <Link
-                          href={`/categories/${cat.slug}`}
-                          onClick={() => setOpenDesktopMenu(null)}
-                          className="text-xs text-stone hover:text-burgundy transition-colors"
-                        >
-                          Browse all {cat.name}
-                        </Link>
-                      </li>
-                    )}
-                  </ul>
-                </div>
-              ))}
+            <div className="absolute left-4 right-4 top-full bg-paper text-charcoal border border-border rounded-b-2xl shadow-2xl p-7 z-50 bf-animate-pop-in space-y-5">
+              <div className="grid grid-cols-4 gap-6">
+                {categories.map((cat) => (
+                  <div key={cat.id} className="space-y-2.5">
+                    <Link
+                      href={`/categories/${cat.slug}`}
+                      onClick={() => setOpenDesktopMenu(null)}
+                      className="font-serif text-xl font-semibold text-burgundy hover:underline flex items-center justify-between border-b border-border pb-1.5"
+                    >
+                      <span>{cat.name}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                    <ul className="space-y-1.5">
+                      {cat.children.slice(0, 8).map((sub) => (
+                        <li key={sub.id}>
+                          <Link
+                            href={`/categories/${sub.slug}`}
+                            onClick={() => setOpenDesktopMenu(null)}
+                            className="text-xs text-stone hover:text-burgundy transition-colors"
+                          >
+                            {sub.name}
+                          </Link>
+                        </li>
+                      ))}
+                      {cat.children.length === 0 && (
+                        <li>
+                          <Link
+                            href={`/categories/${cat.slug}`}
+                            onClick={() => setOpenDesktopMenu(null)}
+                            className="text-xs text-stone hover:text-burgundy transition-colors"
+                          >
+                            Browse all {cat.name}
+                          </Link>
+                        </li>
+                      )}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+              <div className="pt-3 border-t border-border/70 flex items-center justify-between text-xs">
+                <span className="text-stone">
+                  Commercial seating, soft seating, sit-stand desks &amp; workstation bundles
+                </span>
+                <Link
+                  href="/products"
+                  onClick={() => setOpenDesktopMenu(null)}
+                  className="font-semibold text-burgundy hover:underline inline-flex items-center gap-1"
+                >
+                  Browse Full Catalogue <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
             </div>
           )}
         </div>
@@ -549,6 +628,13 @@ export function StoreHeader({
               })}
 
               <Link
+                href="/services"
+                onClick={() => setMobileOpen(false)}
+                className="block py-2.5 px-2 text-sm font-medium text-charcoal border-b border-border/50"
+              >
+                Workspace Services
+              </Link>
+              <Link
                 href="/services/install-calculator"
                 onClick={() => setMobileOpen(false)}
                 className="block py-2.5 px-2 text-sm font-medium text-charcoal border-b border-border/50"
@@ -563,11 +649,39 @@ export function StoreHeader({
                 About Us
               </Link>
               <Link
+                href="/delivery"
+                onClick={() => setMobileOpen(false)}
+                className="block py-2.5 px-2 text-sm font-medium text-charcoal border-b border-border/50"
+              >
+                Delivery &amp; Warranty
+              </Link>
+              <Link
+                href="/returns"
+                onClick={() => setMobileOpen(false)}
+                className="block py-2.5 px-2 text-sm font-medium text-charcoal border-b border-border/50"
+              >
+                Returns &amp; Refunds
+              </Link>
+              <Link
+                href="/faqs"
+                onClick={() => setMobileOpen(false)}
+                className="block py-2.5 px-2 text-sm font-medium text-charcoal border-b border-border/50"
+              >
+                FAQs
+              </Link>
+              <Link
                 href="/contact"
                 onClick={() => setMobileOpen(false)}
                 className="block py-2.5 px-2 text-sm font-medium text-charcoal border-b border-border/50"
               >
                 Contact
+              </Link>
+              <Link
+                href="/wishlist"
+                onClick={() => setMobileOpen(false)}
+                className="block py-2.5 px-2 text-sm font-medium text-charcoal border-b border-border/50"
+              >
+                Saved Wishlist ({wishlistCount})
               </Link>
               <Link
                 href="/cart"
@@ -579,10 +693,26 @@ export function StoreHeader({
               <Link
                 href="/orders/track"
                 onClick={() => setMobileOpen(false)}
-                className="block py-2.5 px-2 text-sm font-medium text-burgundy"
+                className="block py-2.5 px-2 text-sm font-medium text-burgundy border-b border-border/50"
               >
                 Track Order
               </Link>
+              <Link
+                href={user ? "/account" : "/account/login"}
+                onClick={() => setMobileOpen(false)}
+                className="block py-2.5 px-2 text-sm font-medium text-charcoal"
+              >
+                {user ? "My Account" : "Sign In / Register"}
+              </Link>
+              {user && user.roleCode !== "CUSTOMER" && (
+                <Link
+                  href="/admin"
+                  onClick={() => setMobileOpen(false)}
+                  className="block py-2.5 px-2 text-sm font-semibold text-burgundy"
+                >
+                  Admin Console
+                </Link>
+              )}
             </div>
 
             <div className="p-4 border-t border-border bg-ivory text-xs text-stone space-y-1.5">

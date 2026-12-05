@@ -3,12 +3,16 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import {
   CONSENT_COOKIE_NAME,
   CONSENT_POLICY_VERSION,
+  FUNCTIONAL_PREFS_COOKIE_NAME,
+  clearDisallowedOptionalCookies,
   createConsentRecord,
   createDefaultOptionalCategories,
   hasCategoryConsent,
   isConsentRecordValid,
   parseConsentCookie,
+  readFunctionalPrefsCookie,
   serializeConsentCookie,
+  writeFunctionalPrefsCookie,
 } from "@/lib/cookie-consent";
 import { CookieConsentProvider } from "@/components/providers/CookieConsentProvider";
 import { CookieSettingsButton } from "@/components/privacy/CookieSettingsButton";
@@ -60,6 +64,36 @@ describe("cookie-consent core library", () => {
       )
     ).toBe(false);
     expect(parseConsentCookie("not-valid-json")).toBeNull();
+  });
+
+  it("only persists bf_functional_prefs when functional consent is granted and clears it when disallowed", () => {
+    document.cookie = `${FUNCTIONAL_PREFS_COOKIE_NAME}=; Path=/; Max-Age=0`;
+    const now = new Date("2026-11-27T12:00:00.000Z");
+
+    const denied = createConsentRecord(
+      { functional: false, analytics: true, marketing: false },
+      "custom",
+      now
+    );
+    expect(
+      writeFunctionalPrefsCookie(denied, { preferredSort: "price_asc" })
+    ).toBeNull();
+    expect(readFunctionalPrefsCookie()).toBeNull();
+
+    const granted = createConsentRecord(
+      { functional: true, analytics: false, marketing: false },
+      "custom",
+      new Date()
+    );
+    const saved = writeFunctionalPrefsCookie(granted, {
+      preferredSort: "price_asc",
+      preferredInStockOnly: true,
+    });
+    expect(saved?.preferredSort).toBe("price_asc");
+    expect(readFunctionalPrefsCookie()?.preferredInStockOnly).toBe(true);
+
+    clearDisallowedOptionalCookies(denied);
+    expect(readFunctionalPrefsCookie()).toBeNull();
   });
 });
 

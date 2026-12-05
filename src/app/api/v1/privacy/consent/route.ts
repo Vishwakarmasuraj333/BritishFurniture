@@ -6,6 +6,7 @@ import {
   CONSENT_COOKIE_NAME,
   CONSENT_MAX_AGE_SECONDS,
   FUNCTIONAL_PREFS_COOKIE_NAME,
+  FUNCTIONAL_PREFS_MAX_AGE_SECONDS,
   createConsentRecord,
   parseConsentCookie,
 } from "@/lib/cookie-consent";
@@ -61,7 +62,22 @@ export async function POST(req: NextRequest) {
       maxAge: CONSENT_MAX_AGE_SECONDS,
     });
 
-    if (!record.categories.functional) {
+    if (record.categories.functional) {
+      const existingPrefs = req.cookies.get(FUNCTIONAL_PREFS_COOKIE_NAME)?.value;
+      if (!existingPrefs) {
+        res.cookies.set(
+          FUNCTIONAL_PREFS_COOKIE_NAME,
+          JSON.stringify({ updatedAt: record.updatedAt }),
+          {
+            httpOnly: false,
+            sameSite: "lax",
+            secure,
+            path: "/",
+            maxAge: FUNCTIONAL_PREFS_MAX_AGE_SECONDS,
+          }
+        );
+      }
+    } else {
       res.cookies.set(FUNCTIONAL_PREFS_COOKIE_NAME, "", {
         httpOnly: false,
         sameSite: "lax",

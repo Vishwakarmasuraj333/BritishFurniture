@@ -35,13 +35,14 @@ export function CookieConsentBanner() {
               We use cookies to make your experience better.
             </h2>
             <p className="text-xs sm:text-sm text-stone leading-relaxed">
-              To comply with applicable privacy laws, you can manage your cookie preferences. Read our Privacy Policy to learn how we use cookies and personal data.{" "}
+              To comply with the e-Privacy directive and UK GDPR, optional cookies stay off until you choose. Read our{" "}
               <Link
                 href="/privacy-policy/"
                 className="font-semibold text-burgundy underline underline-offset-4 hover:text-burgundy-dark focus-visible:outline-2 focus-visible:outline-burgundy"
               >
                 Privacy Policy
-              </Link>
+              </Link>{" "}
+              to learn how we use cookies and protect your data.
             </p>
           </div>
 

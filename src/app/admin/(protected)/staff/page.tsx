@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck, UserPlus, X } from "lucide-react";
 
 interface StaffRow {
   id: string;
@@ -32,6 +32,13 @@ export default function AdminStaffPage() {
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditRow[]>([]);
   const [confirmSuspend, setConfirmSuspend] = useState<StaffRow | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [newFirstName, setNewFirstName] = useState("");
+  const [newLastName, setNewLastName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newRoleCode, setNewRoleCode] = useState("CATALOGUE_MANAGER");
+  const [creating, setCreating] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -80,18 +87,114 @@ export default function AdminStaffPage() {
     await load();
   }
 
+  async function createStaffMember(e: React.FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    setMsg(null);
+    setCreating(true);
+    try {
+      const res = await fetch("/api/v1/admin/staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName: newFirstName,
+          lastName: newLastName,
+          email: newEmail,
+          password: newPassword,
+          roleCode: newRoleCode,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setErr(json.error?.message ?? "Unable to create staff account.");
+        return;
+      }
+      setMsg(`Created staff account for ${json.data.staffMember.email}.`);
+      setNewFirstName("");
+      setNewLastName("");
+      setNewEmail("");
+      setNewPassword("");
+      setShowCreate(false);
+      await load();
+    } finally {
+      setCreating(false);
+    }
+  }
+
   if (err && staff.length === 0) {
     return <p className="rounded-2xl bg-red-50 border border-red-200 p-6 text-sm text-red-900">{err}</p>;
   }
 
   return (
     <div className="space-y-8 bf-animate-fade-in">
-      <div>
-        <h1 className="font-serif text-3xl font-semibold text-charcoal">Staff Roles &amp; Audit Trail</h1>
-        <p className="text-xs text-stone mt-0.5">
-          Granular RBAC permissions enforced on every server service function and protected endpoint.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="font-serif text-3xl font-semibold text-charcoal">Staff Roles &amp; Audit Trail</h1>
+          <p className="text-xs text-stone mt-0.5">
+            Granular RBAC permissions enforced on every server service function and protected endpoint.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowCreate((v) => !v)}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-burgundy text-paper px-4 py-2.5 text-xs font-semibold hover:bg-burgundy-dark shadow-2xs shrink-0"
+        >
+          <UserPlus className="w-4 h-4" />
+          Add Staff Member
+        </button>
       </div>
+
+      {showCreate && (
+        <form onSubmit={createStaffMember} className="bg-paper border border-border rounded-2xl p-6 space-y-4 shadow-xs bf-animate-pop-in">
+          <div className="flex items-center justify-between">
+            <h2 className="font-serif text-xl font-semibold text-charcoal">Create Staff Account</h2>
+            <button
+              type="button"
+              onClick={() => setShowCreate(false)}
+              aria-label="Close create staff form"
+              className="p-1 text-stone hover:text-charcoal"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-medium mb-1">First Name *</label>
+              <input required value={newFirstName} onChange={(e) => setNewFirstName(e.target.value)} className="w-full rounded-xl border border-border bg-ivory px-3.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1">Last Name *</label>
+              <input required value={newLastName} onChange={(e) => setNewLastName(e.target.value)} className="w-full rounded-xl border border-border bg-ivory px-3.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1">Staff Email *</label>
+              <input type="email" required value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="colleague@britishfurnitures.co.uk" className="w-full rounded-xl border border-border bg-ivory px-3.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1">Role *</label>
+              <select value={newRoleCode} onChange={(e) => setNewRoleCode(e.target.value)} className="w-full rounded-xl border border-border bg-ivory px-3.5 py-2 text-sm">
+                {roles.map((r) => (
+                  <option key={r.id} value={r.code}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium mb-1">Initial Password * (10+ chars, upper, lower &amp; number)</label>
+              <input type="password" required minLength={10} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full rounded-xl border border-border bg-ivory px-3.5 py-2 text-sm" />
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button type="submit" disabled={creating} className="rounded-xl bg-burgundy text-paper px-5 py-2.5 text-xs font-semibold disabled:opacity-50">
+              {creating ? "Creating…" : "Create Staff Account"}
+            </button>
+            <button type="button" onClick={() => setShowCreate(false)} className="rounded-xl border border-border px-4 py-2.5 text-xs">
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
 
       {msg && <p role="status" className="rounded-xl bg-paper border border-sage/30 px-4 py-2.5 text-xs text-sage font-medium">{msg}</p>}
       {err && <p role="alert" className="rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-900">{err}</p>}
